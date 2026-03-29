@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎮 主持人控制面板</title>
+<!-- ========== 引入 Firebase ========== -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<style>
+/* ==========================================
+   全局樣式
+   ========================================== */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Fredoka:wght@400;600;700&display=swap');
+
+:root {
+  --bg-dark: #0d0b1a;
+  --bg-panel: #1a1432;
+  --bg-card: #241d3d;
+  --border: #352d54;
+  --accent-pink: #ff2d78;
+  --accent-cyan: #00e5ff;
+  --accent-yellow: #ffd600;
+  --accent-green: #00e676;
+  --accent-purple: #b388ff;
+  --option-a: #e53935;
+  --option-b: #1e88e5;
+  --option-c: #fdd835;
+  --option-d: #43a047;
+  --text-white: #ffffff;
+  --text-dim: #8a7faa;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+  background: var(--bg-dark);
+  color: var(--text-white);
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at 10% 20%, rgba(179, 136, 255, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 90% 80%, rgba(0, 229, 255, 0.05) 0%, transparent 50%);
+}
+
+/* ==========================================
+   頂部導覽列
+   ========================================== */
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 32px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.top-bar-title {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-pink));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.top-bar-status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.player-count-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  border-radius: 20px;
+  font-size: 14px;
+  color: var(--accent-cyan);
+  font-weight: 700;
+}
+
+.live-dot {
+  width: 8px; height: 8px;
+  background: var(--accent-green);
+  border-radius: 50%;
+  animation: livePulse 1.5s infinite;
+}
+@keyframes livePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.btn-reset {
+  padding: 8px 16px;
+  background: rgba(255, 45, 120, 0.15);
+  border: 1px solid rgba(255, 45, 120, 0.3);
+  border-radius: 10px;
+  color: var(--accent-pink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: 'Noto Sans TC', sans-serif;
+  transition: background 0.2s;
+}
+.btn-reset:hover { background: rgba(255, 45, 120, 0.25); }
+
+/* ==========================================
+   主內容區
+   ========================================== */
+.main-layout {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 24px;
+  padding: 24px 32px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* ========== 左側：題目 & 控制 ========== */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.panel-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent-purple);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 題目顯示區 */
+.question-display {
+  background: var(--bg-card);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+
+.q-status {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+.q-main-text {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.4;
+  margin-bottom: 20px;
+}
+
+.options-display {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.option-box {
+  padding: 14px 16px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.option-box.opt-a { background: rgba(229,57,53,0.15); color: var(--option-a); border: 1px solid rgba(229,57,53,0.3); }
+.option-box.opt-b { background: rgba(30,136,229,0.15); color: var(--option-b); border: 1px solid rgba(30,136,229,0.3); }
+.option-box.opt-c { background: rgba(253,216,53,0.15); color: var(--option-c); border: 1px solid rgba(253,216,53,0.3); }
+.option-box.opt-d { background: rgba(67,160,71,0.15); color: var(--option-d); border: 1px solid rgba(67,160,71,0.3); }
+.option-box.is-correct {
+  border-width: 2px;
+  box-shadow: 0 0 15px rgba(0, 230, 118, 0.2);
+  position: relative;
+}
+.option-box.is-correct::after {
+  content: '✓ 正確答案';
+  position: absolute;
+  right: 12px;
+  font-size: 11px;
+  color: var(--accent-green);
+}
+
+.option-letter {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 18px;
+  min-width: 24px;
+}
+
+/* 控制按鈕 */
+.controls {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.btn-control {
+  flex: 1;
+  padding: 16px;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: 'Noto Sans TC', sans-serif;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.btn-control:active { transform: scale(0.97); }
+.btn-control:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-next {
+  background: linear-gradient(135deg, var(--accent-cyan), #00b0ff);
+  color: #000;
+  box-shadow: 0 4px 20px rgba(0, 229, 255, 0.3);
+}
+
+.btn-reveal {
+  background: linear-gradient(135deg, var(--accent-yellow), #ffab00);
+  color: #000;
+  box-shadow: 0 4px 20px rgba(255, 214, 0, 0.3);
+}
+
+.btn-finish {
+  background: linear-gradient(135deg, var(--accent-pink), #ff6d00);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(255, 45, 120, 0.3);
+}
+
+/* 即時統計條 */
+.stats-section { margin-top: 20px; }
+
+.stat-bar-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.stat-label {
+  font-weight: 700;
+  font-size: 15px;
+  min-width: 24px;
+}
+.stat-label.la { color: var(--option-a); }
+.stat-label.lb { color: var(--option-b); }
+.stat-label.lc { color: var(--option-c); }
+.stat-label.ld { color: var(--option-d); }
+
+.stat-bar-bg {
+  flex: 1;
+  height: 28px;
+  background: var(--bg-card);
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+}
+
+.stat-bar-fill {
+  height: 100%;
+  border-radius: 8px;
+  transition: width 0.5s ease;
+  min-width: 0;
+}
+.stat-bar-fill.fa { background: var(--option-a); }
+.stat-bar-fill.fb { background: var(--option-b); }
+.stat-bar-fill.fc { background: var(--option-c); }
+.stat-bar-fill.fd { background: var(--option-d); }
+
+.stat-count {
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 32px;
+  text-align: right;
+  color: var(--text-dim);
+}
+
+.answered-count {
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+/* ========== 右側：排行榜 ========== */
+.leaderboard-list { list-style: none; }
+
+.lb-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  background: var(--bg-card);
+  transition: background 0.2s;
+}
+.lb-item:nth-child(1) { background: rgba(255, 214, 0, 0.1); border: 1px solid rgba(255, 214, 0, 0.2); }
+.lb-item:nth-child(2) { background: rgba(176, 190, 197, 0.1); border: 1px solid rgba(176, 190, 197, 0.2); }
+.lb-item:nth-child(3) { background: rgba(255, 138, 101, 0.1); border: 1px solid rgba(255, 138, 101, 0.2); }
+
+.lb-rank {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  min-width: 28px;
+  color: var(--accent-purple);
+}
+.lb-item:nth-child(1) .lb-rank { color: var(--accent-yellow); }
+.lb-item:nth-child(2) .lb-rank { color: #b0bec5; }
+.lb-item:nth-child(3) .lb-rank { color: #ff8a65; }
+
+.lb-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-score {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+}
+
+/* 投影用大螢幕畫面 */
+.projector-hint {
+  margin-top: 12px;
+  padding: 12px;
+  background: rgba(179, 136, 255, 0.1);
+  border: 1px solid rgba(179, 136, 255, 0.2);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* 等待開始的提示 */
+.waiting-state {
+  text-align: center;
+  padding: 60px 20px;
+}
+.waiting-state .big-icon { font-size: 64px; margin-bottom: 16px; }
+.waiting-state .hint-text {
+  font-size: 18px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+/* RWD */
+@media (max-width: 900px) {
+  .main-layout { grid-template-columns: 1fr; }
+  .top-bar { padding: 12px 16px; }
+  .main-layout { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================
+     頂部導覽列
+     ============================ -->
+<div class="top-bar">
+  <div class="top-bar-title">🎮 主持人控制面板</div>
+  <div class="top-bar-status">
+    <div class="player-count-badge">
+      <div class="live-dot"></div>
+      <span id="host-player-count">0 位玩家在線</span>
+    </div>
+    <button class="btn-reset" onclick="resetGame()">🔄 重置遊戲</button>
+  </div>
+</div>
+
+<!-- ============================
+     主內容
+     ============================ -->
+<div class="main-layout">
+
+  <!-- 左側：題目與控制 -->
+  <div>
+    <!-- 控制按鈕 -->
+    <div class="panel" style="margin-bottom: 20px;">
+      <div class="panel-title">🎛️ 遊戲控制</div>
+      <div class="controls">
+        <button class="btn-control btn-next" id="btn-next" onclick="nextQuestion()">
+          ▶️ 開始 / 下一題
+        </button>
+        <button class="btn-control btn-reveal" id="btn-reveal" onclick="revealAnswer()" disabled>
+          👁️ 公布答案
+        </button>
+        <button class="btn-control btn-finish" id="btn-finish" onclick="finishGame()" disabled>
+          🏁 結束遊戲
+        </button>
+      </div>
+      <div class="projector-hint">
+        💡 提示：您可以將此面板投影到大螢幕，讓現場觀眾看到題目與排行榜
+      </div>
+    </div>
+
+    <!-- 當前題目 -->
+    <div class="panel" id="panel-question">
+      <div class="panel-title">📋 當前題目</div>
+      <div id="question-area">
+        <div class="waiting-state">
+          <div class="big-icon">🚀</div>
+          <div class="hint-text">
+            等待玩家加入中...<br>
+            準備好後，點擊上方「開始 / 下一題」
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 即時統計 -->
+    <div class="panel" style="margin-top: 20px; display: none;" id="panel-stats">
+      <div class="panel-title">📊 即時答題統計</div>
+      <div class="stats-section">
+        <div class="stat-bar-container">
+          <div class="stat-label la">A</div>
+          <div class="stat-bar-bg"><div class="stat-bar-fill fa" id="bar-a" style="width:0%"></div></div>
+          <div class="stat-count" id="count-a">0</div>
+        </div>
+        <div class="stat-bar-container">
+          <div class="stat-label lb">B</div>
+          <div class="stat-bar-bg"><div class="stat-bar-fill fb" id="bar-b" style="width:0%"></div></div>
+          <div class="stat-count" id="count-b">0</div>
+        </div>
+        <div class="stat-bar-container">
+          <div class="stat-label lc">C</div>
+          <div class="stat-bar-bg"><div class="stat-bar-fill fc" id="bar-c" style="width:0%"></div></div>
+          <div class="stat-count" id="count-c">0</div>
+        </div>
+        <div class="stat-bar-container">
+          <div class="stat-label ld">D</div>
+          <div class="stat-bar-bg"><div class="stat-bar-fill fd" id="bar-d" style="width:0%"></div></div>
+          <div class="stat-count" id="count-d">0</div>
+        </div>
+        <div class="answered-count" id="answered-count">已作答：0 人</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右側：排行榜 -->
+  <div class="panel">
+    <div class="panel-title">🏆 即時排行榜</div>
+    <ul class="leaderboard-list" id="leaderboard">
+      <li style="text-align:center; color:var(--text-dim); padding:40px 0;">
+        等待玩家加入...
+      </li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+/* ==========================================================
+   🔧🔧🔧 請在這裡填入您的 Firebase 設定（跟玩家頁面一樣）🔧🔧🔧
+   ========================================================== */
+const firebaseConfig = {
+  apiKey:      "AIzaSyAKecYvM8-XaaQZaj_PRFwZc8AtxMxS02U",          // ← 替換這行
+  authDomain:  "quiz-game-5b939.firebaseapp.com",      // ← 替換這行
+  databaseURL: "https://quiz-game-5b939-default-rtdb.firebaseio.com",     // ← 替換這行
+  projectId:   "quiz-game-5b939"        // ← 替換這行
+};
+/* ==========================================================
+   🔧 Firebase 設定結束，以下不需要修改
+   ========================================================== */
+
+// 初始化 Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// 題目會從 Firebase 動態載入（由「題目管理後台」上傳）
+let QUESTIONS = [];
+let currentQuestionIndex = -1;
+let totalQuestions = 0;
+let questionsLoaded = false;
+
+// ========== 從 Firebase 載入題目 ==========
+function loadQuestions() {
+  return new Promise((resolve) => {
+    db.ref('host_questions').once('value', (snap) => {
+      const data = snap.val();
+      if (data && Array.isArray(data) && data.length > 0) {
+        QUESTIONS = data;
+        totalQuestions = QUESTIONS.length;
+        questionsLoaded = true;
+        document.getElementById('question-area').innerHTML = `
+          <div class="waiting-state">
+            <div class="big-icon">🚀</div>
+            <div class="hint-text">
+              ✅ 已載入 <strong>${totalQuestions}</strong> 題！<br>
+              等待玩家加入後，點擊上方「開始 / 下一題」
+            </div>
+          </div>
+        `;
+      } else {
+        document.getElementById('question-area').innerHTML = `
+          <div class="waiting-state">
+            <div class="big-icon">⚠️</div>
+            <div class="hint-text">
+              尚未設定題目！<br>
+              請先打開 <strong>admin.html</strong>（題目管理後台）新增題目並儲存，<br>
+              然後重新整理此頁面。
+            </div>
+          </div>
+        `;
+      }
+      resolve();
+    });
+  });
+}
+
+// 頁面載入時讀取題目
+loadQuestions();
+
+// 同時監聯 host_questions 的變化，如果管理後台更新了題目，自動重新載入
+db.ref('host_questions').on('value', (snap) => {
+  const data = snap.val();
+  if (data && Array.isArray(data) && data.length > 0) {
+    QUESTIONS = data;
+    totalQuestions = QUESTIONS.length;
+    questionsLoaded = true;
+    // 只在遊戲尚未開始時更新提示
+    if (currentQuestionIndex === -1) {
+      document.getElementById('question-area').innerHTML = `
+        <div class="waiting-state">
+          <div class="big-icon">🚀</div>
+          <div class="hint-text">
+            ✅ 已載入 <strong>${totalQuestions}</strong> 題！<br>
+            等待玩家加入後，點擊上方「開始 / 下一題」
+          </div>
+        </div>
+      `;
+    }
+  }
+});
+
+// ========== 監聽在線人數 ==========
+db.ref('players').on('value', (snap) => {
+  const count = snap.numChildren();
+  document.getElementById('host-player-count').textContent = count + ' 位玩家在線';
+  updateLeaderboard(snap);
+});
+
+// ========== 更新排行榜 ==========
+function updateLeaderboard(snap) {
+  const players = [];
+  snap.forEach(child => {
+    players.push(child.val());
+  });
+  players.sort((a, b) => (b.score || 0) - (a.score || 0));
+
+  const list = document.getElementById('leaderboard');
+  if (players.length === 0) {
+    list.innerHTML = '<li style="text-align:center; color:var(--text-dim); padding:40px 0;">等待玩家加入...</li>';
+    return;
+  }
+
+  list.innerHTML = players.slice(0, 20).map((p, i) => {
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
+    return `
+      <li class="lb-item">
+        <span class="lb-rank">${medal || (i + 1)}</span>
+        <span class="lb-name">${escapeHtml(p.name)}</span>
+        <span class="lb-score">${p.score || 0} 分</span>
+      </li>
+    `;
+  }).join('');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ========== 下一題 ==========
+function nextQuestion() {
+  if (!questionsLoaded || totalQuestions === 0) {
+    alert('尚未載入題目！請先到「題目管理後台」(admin.html) 新增題目並儲存。');
+    return;
+  }
+
+  currentQuestionIndex++;
+
+  if (currentQuestionIndex >= totalQuestions) {
+    alert('已經是最後一題了！請點擊「結束遊戲」來公布最終排名。');
+    currentQuestionIndex = totalQuestions - 1;
+    return;
+  }
+
+  const q = QUESTIONS[currentQuestionIndex];
+
+  // 清除上一題的答案紀錄
+  db.ref('answers/' + currentQuestionIndex).remove();
+  db.ref('game/revealAnswer').remove();
+
+  // 通知所有玩家：切換到新題目
+  db.ref('game/currentQuestion').set(currentQuestionIndex);
+
+  // 更新畫面
+  displayCurrentQuestion(q);
+
+  // 啟用「公布答案」按鈕
+  document.getElementById('btn-reveal').disabled = false;
+  document.getElementById('btn-finish').disabled = false;
+  document.getElementById('btn-next').textContent = '⏭️ 下一題';
+
+  // 顯示統計面板
+  document.getElementById('panel-stats').style.display = 'block';
+  resetStats();
+
+  // 開始監聽答題狀況
+  listenToAnswers(currentQuestionIndex);
+}
+
+// ========== 顯示當前題目 ==========
+function displayCurrentQuestion(q) {
+  const correctAnswer = q.answer;
+
+  document.getElementById('question-area').innerHTML = `
+    <div class="question-display">
+      <div class="q-status">第 ${currentQuestionIndex + 1} / ${totalQuestions} 題　｜　限時 ${q.timeLimit} 秒</div>
+      <div class="q-main-text">${escapeHtml(q.text)}</div>
+      <div class="options-display">
+        <div class="option-box opt-a ${correctAnswer === 'A' ? 'is-correct' : ''}">
+          <span class="option-letter">A</span> ${escapeHtml(q.options.A)}
+        </div>
+        <div class="option-box opt-b ${correctAnswer === 'B' ? 'is-correct' : ''}">
+          <span class="option-letter">B</span> ${escapeHtml(q.options.B)}
+        </div>
+        <div class="option-box opt-c ${correctAnswer === 'C' ? 'is-correct' : ''}">
+          <span class="option-letter">C</span> ${escapeHtml(q.options.C)}
+        </div>
+        <div class="option-box opt-d ${correctAnswer === 'D' ? 'is-correct' : ''}">
+          <span class="option-letter">D</span> ${escapeHtml(q.options.D)}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ========== 監聽即時答題統計 ==========
+function listenToAnswers(qIndex) {
+  db.ref('answers').off();
+
+  db.ref('answers/' + qIndex).on('value', (snap) => {
+    const answers = snap.val() || {};
+    const counts = { A: 0, B: 0, C: 0, D: 0 };
+    let total = 0;
+
+    Object.values(answers).forEach(a => {
+      if (counts.hasOwnProperty(a.answer)) {
+        counts[a.answer]++;
+      }
+      total++;
+    });
+
+    const maxCount = Math.max(counts.A, counts.B, counts.C, counts.D, 1);
+
+    ['a', 'b', 'c', 'd'].forEach(letter => {
+      const key = letter.toUpperCase();
+      const pct = (counts[key] / maxCount) * 100;
+      document.getElementById('bar-' + letter).style.width = pct + '%';
+      document.getElementById('count-' + letter).textContent = counts[key];
+    });
+
+    document.getElementById('answered-count').textContent = '已作答：' + total + ' 人';
+  });
+}
+
+function resetStats() {
+  ['a', 'b', 'c', 'd'].forEach(letter => {
+    document.getElementById('bar-' + letter).style.width = '0%';
+    document.getElementById('count-' + letter).textContent = '0';
+  });
+  document.getElementById('answered-count').textContent = '已作答：0 人';
+}
+
+// ========== 公布答案 ==========
+function revealAnswer() {
+  const q = QUESTIONS[currentQuestionIndex];
+
+  db.ref('game/revealAnswer').set({
+    questionIndex: currentQuestionIndex,
+    correct: q.answer,
+    timeLimit: q.timeLimit
+  });
+
+  document.getElementById('btn-reveal').disabled = true;
+}
+
+// ========== 結束遊戲 ==========
+function finishGame() {
+  if (!confirm('確定要結束遊戲嗎？將公布最終排名！')) return;
+
+  db.ref('game/currentQuestion').set('finished');
+  document.getElementById('btn-next').disabled = true;
+  document.getElementById('btn-reveal').disabled = true;
+  document.getElementById('btn-finish').disabled = true;
+}
+
+// ========== 重置遊戲 ==========
+function resetGame() {
+  if (!confirm('⚠️ 確定要重置遊戲嗎？\n所有玩家資料與分數都會被清除！')) return;
+
+  db.ref('players').remove();
+  db.ref('answers').remove();
+  db.ref('game/currentQuestion').set(-1);
+  db.ref('game/revealAnswer').remove();
+
+  currentQuestionIndex = -1;
+
+  document.getElementById('btn-next').disabled = false;
+  document.getElementById('btn-next').textContent = '▶️ 開始 / 下一題';
+  document.getElementById('btn-reveal').disabled = true;
+  document.getElementById('btn-finish').disabled = true;
+  document.getElementById('panel-stats').style.display = 'none';
+
+  document.getElementById('question-area').innerHTML = `
+    <div class="waiting-state">
+      <div class="big-icon">🚀</div>
+      <div class="hint-text">
+        遊戲已重置！<br>
+        等待玩家加入中...
+      </div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎮 搶答遊戲</title>
+<!-- ========== 引入 Firebase ========== -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<style>
+/* ==========================================
+   全局樣式與變數
+   ========================================== */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Fredoka:wght@400;600;700&display=swap');
+
+:root {
+  --bg-dark: #1a0a2e;
+  --bg-card: #2d1b4e;
+  --accent-pink: #ff2d78;
+  --accent-cyan: #00e5ff;
+  --accent-yellow: #ffd600;
+  --accent-green: #00e676;
+  --accent-purple: #b388ff;
+  --option-a: #e53935;
+  --option-b: #1e88e5;
+  --option-c: #fdd835;
+  --option-d: #43a047;
+  --text-white: #ffffff;
+  --text-dim: #b0a0c8;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+  background: var(--bg-dark);
+  color: var(--text-white);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(179, 136, 255, 0.15) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 20%, rgba(0, 229, 255, 0.1) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 80%, rgba(255, 45, 120, 0.1) 0%, transparent 50%);
+}
+
+/* ==========================================
+   畫面容器
+   ========================================== */
+.screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  text-align: center;
+  animation: fadeIn 0.4s ease;
+}
+.screen.active { display: flex; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================
+   加入畫面
+   ========================================== */
+.logo-icon {
+  font-size: 64px;
+  margin-bottom: 12px;
+  animation: bounce 2s infinite;
+}
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.game-title {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 32px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-pink));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+
+.game-subtitle {
+  color: var(--text-dim);
+  font-size: 14px;
+  margin-bottom: 36px;
+}
+
+.input-group {
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.nickname-input {
+  width: 100%;
+  padding: 16px 20px;
+  border: 2px solid rgba(179, 136, 255, 0.3);
+  border-radius: 16px;
+  background: rgba(45, 27, 78, 0.8);
+  color: var(--text-white);
+  font-size: 18px;
+  font-family: 'Noto Sans TC', sans-serif;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.nickname-input::placeholder { color: var(--text-dim); }
+.nickname-input:focus {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.2);
+}
+
+.btn-join {
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent-pink), #ff6d00);
+  color: white;
+  font-size: 20px;
+  font-weight: 700;
+  font-family: 'Noto Sans TC', sans-serif;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 20px rgba(255, 45, 120, 0.4);
+}
+.btn-join:active { transform: scale(0.96); }
+.btn-join:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   等待畫面
+   ========================================== */
+.waiting-icon {
+  font-size: 80px;
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+.waiting-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 16px 0 8px;
+}
+
+.waiting-name {
+  font-size: 18px;
+  color: var(--accent-cyan);
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.waiting-hint {
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.player-count-display {
+  margin-top: 20px;
+  padding: 10px 24px;
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  border-radius: 12px;
+  font-size: 16px;
+  color: var(--accent-cyan);
+}
+
+/* ==========================================
+   答題畫面
+   ========================================== */
+.question-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.question-number {
+  font-size: 14px;
+  color: var(--accent-purple);
+  font-weight: 700;
+}
+
+.timer-display {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--accent-yellow);
+}
+.timer-display.urgent { color: var(--accent-pink); animation: blink 0.5s infinite; }
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.question-text {
+  width: 100%;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+  margin-bottom: 24px;
+  min-height: 60px;
+}
+
+.options-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.option-btn {
+  padding: 20px 12px;
+  border: 3px solid transparent;
+  border-radius: 16px;
+  color: white;
+  font-size: 18px;
+  font-weight: 700;
+  font-family: 'Noto Sans TC', sans-serif;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 80px;
+  text-align: center;
+  word-break: break-word;
+}
+.option-btn:active { transform: scale(0.93); }
+
+.option-btn.opt-a { background: var(--option-a); box-shadow: 0 4px 15px rgba(229, 57, 53, 0.4); }
+.option-btn.opt-b { background: var(--option-b); box-shadow: 0 4px 15px rgba(30, 136, 229, 0.4); }
+.option-btn.opt-c { background: var(--option-c); color: #333; box-shadow: 0 4px 15px rgba(253, 216, 53, 0.4); }
+.option-btn.opt-d { background: var(--option-d); box-shadow: 0 4px 15px rgba(67, 160, 71, 0.4); }
+
+.option-btn.selected {
+  border-color: white;
+  box-shadow: 0 0 25px rgba(255,255,255,0.4);
+  transform: scale(1.03);
+}
+.option-btn.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.option-label {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 22px;
+}
+
+/* ==========================================
+   答題結果畫面
+   ========================================== */
+.result-icon { font-size: 72px; margin-bottom: 12px; }
+.result-text {
+  font-size: 28px;
+  font-weight: 900;
+  margin-bottom: 8px;
+}
+.result-text.correct { color: var(--accent-green); }
+.result-text.wrong { color: var(--accent-pink); }
+.result-text.timeout { color: var(--accent-yellow); }
+
+.result-score {
+  font-size: 18px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+.result-score span {
+  color: var(--accent-cyan);
+  font-weight: 700;
+  font-size: 24px;
+}
+
+.result-total {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+/* ==========================================
+   最終排行畫面
+   ========================================== */
+.final-title {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent-yellow), var(--accent-pink));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+
+.final-rank {
+  font-size: 64px;
+  font-weight: 900;
+  color: var(--accent-cyan);
+  margin: 12px 0;
+}
+
+.final-rank-label {
+  font-size: 16px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.final-score-display {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent-yellow);
+  margin-bottom: 20px;
+}
+
+.final-message {
+  font-size: 16px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+/* ==========================================
+   通用裝飾
+   ========================================== */
+.dots-bg {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+</style>
+</head>
+<body>
+
+<div class="dots-bg"></div>
+
+<!-- ============================
+     畫面一：加入遊戲
+     ============================ -->
+<div id="screen-join" class="screen active">
+  <div class="logo-icon">🎯</div>
+  <div class="game-title">搶答遊戲</div>
+  <div class="game-subtitle">輸入暱稱，準備挑戰！</div>
+  <div class="input-group">
+    <input type="text" id="nickname-input" class="nickname-input"
+           placeholder="請輸入您的暱稱" maxlength="12" autocomplete="off">
+  </div>
+  <button id="btn-join" class="btn-join" onclick="joinGame()">🚀 加入遊戲</button>
+</div>
+
+<!-- ============================
+     畫面二：等待開始
+     ============================ -->
+<div id="screen-waiting" class="screen">
+  <div class="waiting-icon">⏳</div>
+  <div class="waiting-title">已成功加入！</div>
+  <div class="waiting-name" id="display-name"></div>
+  <div class="waiting-hint">等待主持人開始遊戲...</div>
+  <div class="player-count-display" id="player-count">目前 0 人在線</div>
+</div>
+
+<!-- ============================
+     畫面三：答題中
+     ============================ -->
+<div id="screen-question" class="screen">
+  <div class="question-header">
+    <div class="question-number" id="q-number">第 1/5 題</div>
+    <div class="timer-display" id="timer">⏱️ <span id="timer-value">20</span></div>
+  </div>
+  <div class="question-text" id="q-text">題目載入中...</div>
+  <div class="options-grid" id="options-grid">
+    <button class="option-btn opt-a" onclick="submitAnswer('A')">
+      <span class="option-label">A</span> <span id="opt-a-text"></span>
+    </button>
+    <button class="option-btn opt-b" onclick="submitAnswer('B')">
+      <span class="option-label">B</span> <span id="opt-b-text"></span>
+    </button>
+    <button class="option-btn opt-c" onclick="submitAnswer('C')">
+      <span class="option-label">C</span> <span id="opt-c-text"></span>
+    </button>
+    <button class="option-btn opt-d" onclick="submitAnswer('D')">
+      <span class="option-label">D</span> <span id="opt-d-text"></span>
+    </button>
+  </div>
+</div>
+
+<!-- ============================
+     畫面四：答題結果
+     ============================ -->
+<div id="screen-result" class="screen">
+  <div class="result-icon" id="result-icon">✅</div>
+  <div class="result-text" id="result-text">答對了！</div>
+  <div class="result-score" id="result-score">本題得分：<span>0</span></div>
+  <div class="result-total" id="result-total">累計總分：0 分</div>
+</div>
+
+<!-- ============================
+     畫面五：最終排行
+     ============================ -->
+<div id="screen-final" class="screen">
+  <div class="final-title">🏆 遊戲結束！</div>
+  <div class="final-rank-label">您的排名</div>
+  <div class="final-rank" id="final-rank">-</div>
+  <div class="final-score-display" id="final-score">總分：0 分</div>
+  <div class="final-message" id="final-message">感謝您的參與！</div>
+</div>
+
+<script>
+/* ==========================================================
+   🔧🔧🔧 請在這裡填入您的 Firebase 設定 🔧🔧🔧
+   把下面四個值替換成您從 Firebase 拿到的資料
+   ========================================================== */
+const firebaseConfig = {
+  apiKey:      "AIzaSyAKecYvM8-XaaQZaj_PRFwZc8AtxMxS02U",          // ← 替換這行
+  authDomain:  "quiz-game-5b939.firebaseapp.com",      // ← 替換這行
+  databaseURL: "https://quiz-game-5b939-default-rtdb.firebaseio.com",     // ← 替換這行
+  projectId:   "quiz-game-5b939"        // ← 替換這行
+};
+/* ==========================================================
+   🔧 Firebase 設定結束，以下不需要修改
+   ========================================================== */
+
+// 初始化 Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// 玩家狀態
+let myName = '';
+let myId = '';
+let myScore = 0;
+let hasAnswered = false;
+let questionStartTime = 0;
+let timerInterval = null;
+let currentQuestionIndex = -1;
+
+// ========== 工具函式 ==========
+
+// 切換畫面
+function showScreen(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+}
+
+// 產生隨機玩家 ID
+function generateId() {
+  return 'player_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+}
+
+// ========== 加入遊戲 ==========
+function joinGame() {
+  const input = document.getElementById('nickname-input');
+  const name = input.value.trim();
+  if (!name) {
+    input.style.borderColor = 'var(--accent-pink)';
+    input.setAttribute('placeholder', '請輸入暱稱才能加入！');
+    return;
+  }
+
+  myName = name;
+  myId = generateId();
+
+  // 寫入資料庫：註冊這位玩家
+  db.ref('players/' + myId).set({
+    name: myName,
+    score: 0,
+    joinedAt: firebase.database.ServerValue.TIMESTAMP
+  });
+
+  // 當玩家斷線時自動移除（保持在線人數準確）
+  db.ref('players/' + myId).onDisconnect().remove();
+
+  document.getElementById('display-name').textContent = '👋 ' + myName;
+  showScreen('screen-waiting');
+
+  // 開始監聽遊戲狀態
+  listenToGame();
+}
+
+// 按 Enter 也可以加入
+document.getElementById('nickname-input').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') joinGame();
+});
+
+// ========== 監聽遊戲狀態 ==========
+function listenToGame() {
+
+  // 監聽在線人數
+  db.ref('players').on('value', (snap) => {
+    const count = snap.numChildren();
+    const el = document.getElementById('player-count');
+    if (el) el.textContent = '目前 ' + count + ' 人在線';
+  });
+
+  // 監聽主持人切換題目
+  db.ref('game/currentQuestion').on('value', (snap) => {
+    const qIndex = snap.val();
+    if (qIndex === null || qIndex === undefined) return;
+
+    if (qIndex === -1) {
+      // 遊戲尚未開始或回到等待畫面
+      if (currentQuestionIndex >= 0) showScreen('screen-waiting');
+      return;
+    }
+
+    if (qIndex === 'finished') {
+      // 遊戲結束，顯示最終排名
+      showFinalScreen();
+      return;
+    }
+
+    // 新題目開始
+    currentQuestionIndex = qIndex;
+    hasAnswered = false;
+    showQuestion(qIndex);
+  });
+
+  // 監聽「公布答案」事件
+  db.ref('game/revealAnswer').on('value', (snap) => {
+    const data = snap.val();
+    if (!data) return;
+    showResult(data);
+  });
+}
+
+// ========== 顯示題目 ==========
+function showQuestion(qIndex) {
+  // 從資料庫讀取題目（主持人已上傳）
+  db.ref('questions/' + qIndex).once('value', (snap) => {
+    const q = snap.val();
+    if (!q) return;
+
+    document.getElementById('q-number').textContent = '第 ' + (qIndex + 1) + ' / ' + q.total + ' 題';
+    document.getElementById('q-text').textContent = q.text;
+    document.getElementById('opt-a-text').textContent = q.options.A;
+    document.getElementById('opt-b-text').textContent = q.options.B;
+    document.getElementById('opt-c-text').textContent = q.options.C;
+    document.getElementById('opt-d-text').textContent = q.options.D;
+
+    // 重設按鈕狀態
+    document.querySelectorAll('.option-btn').forEach(btn => {
+      btn.classList.remove('selected', 'disabled');
+    });
+
+    // 開始計時
+    questionStartTime = Date.now();
+    startTimer(q.timeLimit || 20);
+
+    showScreen('screen-question');
+  });
+}
+
+// ========== 倒數計時器 ==========
+function startTimer(seconds) {
+  clearInterval(timerInterval);
+  let remaining = seconds;
+  const timerEl = document.getElementById('timer');
+  const timerValueEl = document.getElementById('timer-value');
+
+  timerValueEl.textContent = remaining;
+  timerEl.classList.remove('urgent');
+
+  timerInterval = setInterval(() => {
+    remaining--;
+    timerValueEl.textContent = remaining;
+
+    if (remaining <= 5) timerEl.classList.add('urgent');
+
+    if (remaining <= 0) {
+      clearInterval(timerInterval);
+      // 時間到還沒答：自動提交「未作答」
+      if (!hasAnswered) {
+        hasAnswered = true;
+        disableAllOptions();
+      }
+    }
+  }, 1000);
+}
+
+// ========== 提交答案 ==========
+function submitAnswer(choice) {
+  if (hasAnswered) return;
+  hasAnswered = true;
+
+  // 計算回答花了多少秒
+  const elapsed = (Date.now() - questionStartTime) / 1000;
+
+  // 標記選中的按鈕
+  const btns = document.querySelectorAll('.option-btn');
+  btns.forEach(btn => {
+    if (btn.textContent.includes(choice)) {
+      btn.classList.add('selected');
+    }
+    btn.classList.add('disabled');
+  });
+
+  // 寫入答案到資料庫
+  db.ref('answers/' + currentQuestionIndex + '/' + myId).set({
+    name: myName,
+    answer: choice,
+    time: Math.round(elapsed * 100) / 100
+  });
+}
+
+function disableAllOptions() {
+  document.querySelectorAll('.option-btn').forEach(b => b.classList.add('disabled'));
+}
+
+// ========== 顯示單題結果 ==========
+function showResult(data) {
+  clearInterval(timerInterval);
+
+  const correctAnswer = data.correct;
+  const qIndex = data.questionIndex;
+
+  // 查看我的答案
+  db.ref('answers/' + qIndex + '/' + myId).once('value', (snap) => {
+    const myAnswer = snap.val();
+    let earnedScore = 0;
+    let icon = '⏰';
+    let text = '來不及了！';
+    let textClass = 'timeout';
+
+    if (myAnswer) {
+      if (myAnswer.answer === correctAnswer) {
+        // 答對！根據速度算分（最高1000，最低100）
+        const timeLimit = data.timeLimit || 20;
+        earnedScore = Math.max(100, Math.round(1000 * (1 - myAnswer.time / timeLimit)));
+        icon = '🎉';
+        text = '答對了！';
+        textClass = 'correct';
+      } else {
+        icon = '😢';
+        text = '答錯了！正確答案：' + correctAnswer;
+        textClass = 'wrong';
+      }
+    }
+
+    myScore += earnedScore;
+
+    // 更新資料庫中的總分
+    db.ref('players/' + myId + '/score').set(myScore);
+
+    // 顯示結果畫面
+    document.getElementById('result-icon').textContent = icon;
+    const resultText = document.getElementById('result-text');
+    resultText.textContent = text;
+    resultText.className = 'result-text ' + textClass;
+    document.getElementById('result-score').innerHTML = '本題得分：<span>' + earnedScore + '</span>';
+    document.getElementById('result-total').textContent = '累計總分：' + myScore + ' 分';
+
+    showScreen('screen-result');
+  });
+}
+
+// ========== 最終排名畫面 ==========
+function showFinalScreen() {
+  clearInterval(timerInterval);
+
+  db.ref('players').orderByChild('score').once('value', (snap) => {
+    const players = [];
+    snap.forEach(child => {
+      players.push({ id: child.key, ...child.val() });
+    });
+
+    // 由高到低排序
+    players.sort((a, b) => b.score - a.score);
+
+    // 找出我的排名
+    const myRankIndex = players.findIndex(p => p.id === myId);
+    const myRank = myRankIndex >= 0 ? myRankIndex + 1 : '-';
+    const total = players.length;
+
+    document.getElementById('final-rank').textContent = '#' + myRank;
+    document.getElementById('final-score').textContent = '總分：' + myScore + ' 分';
+
+    let msg = '';
+    if (myRank === 1) msg = '🥇 太厲害了！您是第一名！';
+    else if (myRank === 2) msg = '🥈 好棒！差一點就是冠軍！';
+    else if (myRank === 3) msg = '🥉 恭喜登上前三名！';
+    else if (myRank <= 10) msg = '🌟 前十名，非常優秀！';
+    else msg = '👏 感謝您的參與，下次再接再厲！';
+
+    document.getElementById('final-message').textContent = msg + '\n（共 ' + total + ' 位玩家）';
+
+    showScreen('screen-final');
+  });
+}
+</script>
+</body>
+</html>
